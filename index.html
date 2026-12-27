@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>أمن المعلومات</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #162033;
+    --border: #2a3a54;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --success: #10b981;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  header {
+    background: #0f172a; border-bottom: 1px solid var(--border);
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .badge { background: rgba(16,185,129,0.15); color: var(--success); font-size: 11px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(16,185,129,0.3); }
+  .container { max-width: 680px; margin: 0 auto; padding: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  input, textarea, select, button {
+    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: #0f172a; color: var(--text); font-size: 14px; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--primary); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+  .btn {
+    background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer;
+    padding: 11px 14px; border-radius: 10px; display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--primary-hover); }
+  .btn-secondary { background: #1e293b; border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .item-card { border-right: 4px solid var(--primary); }
+  .item-card.high { border-right-color: var(--warning); }
+  .item-card.secret { border-right-color: var(--danger); }
+  .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .item-title { font-weight: 700; font-size: 16px; margin: 0; }
+  .item-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .item-note { font-size: 14px; margin: 10px 0; white-space: pre-wrap; line-height: 1.5; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #1e293b; }
+  .tag.secret { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .tag.high { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a;
+    border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px; z-index: 20;
+  }
+  .nav button { background: transparent; border: none; color: var(--muted); font-size: 12px; padding: 6px; width: auto; flex: 1; }
+  .nav button.active { color: var(--primary); font-weight: 700; }
+  .lock-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 99;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .hidden { display: none !important; }
+  .alert-box {
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4);
+    color: #fde68a; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 13px;
+  }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+</style>
+</head>
+<body>
+
+<div id="lockScreen" class="lock-screen">
+  <div class="card" style="width:100%; max-width:340px; text-align:center;">
+    <div style="font-size:40px;">🛡️</div>
+    <h2 style="margin:8px 0 4px;">أمن المعلومات</h2>
+    <p style="color:var(--muted); font-size:13px; margin-top:0;">نظام محلي آمن بدون إنترنت</p>
+    <input type="password" id="pinInput" inputmode="numeric" maxlength="8" placeholder="أدخل الرمز السري (الافتراضي 1234)" style="text-align:center; font-size:18px; letter-spacing:4px;">
+    <p id="pinError" style="color:#fca5a5; font-size:12px; min-height:18px; margin:8px 0 0;"></p>
+    <button class="btn" style="margin-top:8px;" onclick="unlockApp()">دخول</button>
+  </div>
+</div>
+
+<header>
+  <h1>🛡️ أمن المعلومات</h1>
+  <span class="badge">● محلي / Offline</span>
+</header>
+
+<div class="container">
+  <div id="dueBanner" class="alert-box hidden"></div>
+
+  <div id="tab-list">
+    <div class="card">
+      <input type="text" id="searchInput" placeholder="🔍 بحث بالاسم، الملاحظة، أو الرقم..." oninput="renderRecords()">
+      <div class="grid-2" style="margin-top:8px;">
+        <select id="filterPriority" onchange="renderRecords()">
+          <option value="all">كل التصنيفات</option>
+          <option value="normal">عادي</option>
+          <option value="high">هام</option>
+          <option value="secret">سري جداً</option>
+        </select>
+        <select id="filterReminder" onchange="renderRecords()">
+          <option value="all">كل المواعيد</option>
+          <option value="upcoming">لها تذكير قادم</option>
+          <option value="due">مواعيد مستحقة</option>
+        </select>
+      </div>
+    </div>
+    <div id="recordsList"></div>
+  </div>
+
+  <div id="tab-add" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0;" id="formTitle">إضافة سجل جديد</h3>
+      <input type="hidden" id="editId">
+      <label>الاسم الكامل *</label>
+      <input type="text" id="recName" placeholder="مثال: أحمد محمد علي">
+      <div class="grid-2">
+        <div>
+          <label>رقم الهاتف / المرجع</label>
+          <input type="text" id="recRef" placeholder="اختياري">
+        </div>
+        <div>
+          <label>درجة الأهمية</label>
+          <select id="recPriority">
+            <option value="normal">عادي</option>
+            <option value="high">هام</option>
+            <option value="secret">سري جداً</option>
+          </select>
+        </div>
+      </div>
+      <label>الملاحظات والمعلومات *</label>
+      <textarea id="recNote" rows="4" placeholder="اكتب التفاصيل والملاحظات هنا..."></textarea>
+      <label>موعد التذكير (اختياري)</label>
+      <input type="datetime-local" id="recReminder">
+      <div class="grid-2" style="margin-top:14px;">
+        <button class="btn" onclick="saveRecord()">💾 حفظ السجل</button>
+        <button class="btn btn-secondary" onclick="resetForm(); switchTab('list')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-settings" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0;">🔐 الأمان والنسخ الاحتياطي</h3>
+      <label>تغيير الرمز السري (PIN)</label>
+      <div class="grid-2">
+        <input type="password" id="newPin" inputmode="numeric" placeholder="الرمز الجديد (4+ أرقام)">
+        <button class="btn" onclick="changePin()">تحديث الرمز</button>
+      </div>
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+      <div class="grid-2">
+        <button class="btn btn-secondary" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">⬆️ استعادة نسخة</button>
+      </div>
+      <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
+      <button class="btn btn-danger" style="margin-top:10px;" onclick="lockApp()">🔒 قفل التطبيق الآن</button>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <h3 style="margin-top:0;">ℹ️ حول التطبيق</h3>
+      <p style="margin:6px 0; font-weight:700; font-size:16px;">تطبيق أمن المعلومات</p>
+      <p style="margin:4px 0; color:var(--muted); font-size:13px;">إهداء خاص للأمن العام — يعمل محلياً بالكامل بدون إنترنت</p>
+      <div style="margin-top:12px; padding:10px; background:#0f172a; border-radius:10px; border:1px solid var(--border);">
+        <div style="font-size:12px; color:var(--muted);">المطور</div>
+        <div style="font-size:15px; font-weight:700; color:var(--primary); margin-top:2px;">المهندس: بلال محمد زادة شحاذة</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button id="nav-list" class="active" onclick="switchTab('list')">📋 السجلات</button>
+  <button id="nav-add" onclick="switchTab('add')">➕ إضافة</button>
+  <button id="nav-settings" onclick="switchTab('settings')">⚙️ حول وإعدادات</button>
+</nav>
+
+<script>
+const STORAGE_KEY = 'amn_almalumat_records_v1';
+const PIN_KEY = 'amn_almalumat_pin_v1';
+
+function getPin() { return localStorage.getItem(PIN_KEY) || '1234'; }
+function getRecords() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; } }
+function setRecords(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+function unlockApp() {
+  const val = document.getElementById('pinInput').value.trim();
+  if (val === getPin()) {
+    document.getElementById('lockScreen').classList.add('hidden');
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinError').textContent = '';
+    renderRecords();
+  } else {
+    document.getElementById('pinError').textContent = 'الرمز السري غير صحيح';
+  }
+}
+
+function lockApp() {
+  document.getElementById('lockScreen').classList.remove('hidden');
+}
+
+function changePin() {
+  const np = document.getElementById('newPin').value.trim();
+  if (np.length < 4) { alert('الرجاء إدخال 4 أرقام على الأقل'); return; }
+  localStorage.setItem(PIN_KEY, np);
+  document.getElementById('newPin').value = '';
+  alert('تم تحديث الرمز السري بنجاح');
+}
+
+function switchTab(tab) {
+  ['list', 'add', 'settings'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+    document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+  });
+  if (tab === 'list') renderRecords();
+}
+
+function resetForm() {
+  document.getElementById('editId').value = '';
+  document.getElementById('formTitle').textContent = 'إضافة سجل جديد';
+  document.getElementById('recName').value = '';
+  document.getElementById('recRef').value = '';
+  document.getElementById('recPriority').value = 'normal';
+  document.getElementById('recNote').value = '';
+  document.getElementById('recReminder').value = '';
+}
+
+function saveRecord() {
+  const name = document.getElementById('recName').value.trim();
+  const note = document.getElementById('recNote').value.trim();
+  if (!name || !note) { alert('الرجاء إدخال الاسم والملاحظة'); return; }
+
+  const records = getRecords();
+  const editId = document.getElementById('editId').value;
+  const item = {
+    id: editId || String(Date.now()),
+    name,
+    ref: document.getElementById('recRef').value.trim(),
+    priority: document.getElementById('recPriority').value,
+    note,
+    reminder: document.getElementById('recReminder').value,
+    updatedAt: new Date().toISOString()
+  };
+
+  if (editId) {
+    const idx = records.findIndex(r => r.id === editId);
+    if (idx > -1) records[idx] = item;
+  } else {
+    records.unshift(item);
+  }
+  setRecords(records);
+  resetForm();
+  switchTab('list');
+}
+
+function editRecord(id) {
+  const r = getRecords().find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editId').value = r.id;
+  document.getElementById('formTitle').textContent = 'تعديل السجل';
+  document.getElementById('recName').value = r.name;
+  document.getElementById('recRef').value = r.ref || '';
+  document.getElementById('recPriority').value = r.priority || 'normal';
+  document.getElementById('recNote').value = r.note;
+  document.getElementById('recReminder').value = r.reminder || '';
+  switchTab('add');
+}
+
+function deleteRecord(id) {
+  if (!confirm('هل أنت متأكد من حذف هذا السجل نهائياً؟')) return;
+  setRecords(getRecords().filter(r => r.id !== id));
+  renderRecords();
+}
+
+function renderRecords() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const pFilter = document.getElementById('filterPriority').value;
+  const rFilter = document.getElementById('filterReminder').value;
+  const now = Date.now();
+  const all = getRecords();
+
+  const dueCount = all.filter(r => r.reminder && new Date(r.reminder).getTime() <= now).length;
+  const banner = document.getElementById('dueBanner');
+  if (dueCount > 0) {
+    banner.textContent = `⏰ يوجد لديك ${dueCount} تذكير/موعد مستحق الآن!`;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  const filtered = all.filter(r => {
+    const matchQ = !q || (r.name + ' ' + r.note + ' ' + (r.ref || '')).toLowerCase().includes(q);
+    const matchP = pFilter === 'all' || r.priority === pFilter;
+    let matchR = true;
+    if (rFilter === 'upcoming') matchR = r.reminder && new Date(r.reminder).getTime() > now;
+    if (rFilter === 'due') matchR = r.reminder && new Date(r.reminder).getTime() <= now;
+    return matchQ && matchP && matchR;
+  });
+
+  const listEl = document.getElementById('recordsList');
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="card empty">لا توجد سجلات مطابقة حالياً. اضغط «إضافة» لإنشاء سجل جديد.</div>';
+    return;
+  }
+
+  const labels = { normal: 'عادي', high: 'هام', secret: 'سري جداً' };
+  listEl.innerHTML = filtered.map(r => {
+    const isDue = r.reminder && new Date(r.reminder).getTime() <= now;
+    const remTxt = r.reminder ? `⏰ ${r.reminder.replace('T', ' ')}${isDue ? ' (مستحق!)' : ''}` : '';
+    return `
+      <div class="card item-card ${r.priority}">
+        <div class="item-header">
+          <div>
+            <h4 class="item-title">${escapeHtml(r.name)}</h4>
+            <div class="item-meta">${r.ref ? 'المرجع: ' + escapeHtml(r.ref) + ' • ' : ''}${remTxt}</div>
+          </div>
+          <span class="tag ${r.priority}">${labels[r.priority] || 'عادي'}</span>
+        </div>
+        <div class="item-note">${escapeHtml(r.note)}</div>
+        <div class="grid-2">
+          <button class="btn btn-secondary" onclick="editRecord('${r.id}')">✏️ تعديل</button>
+          <button class="btn btn-danger" onclick="deleteRecord('${r.id}')">🗑️ حذف</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function exportBackup() {
+  const data = JSON.stringify({ records: getRecords(), exportedAt: new Date().toISOString() }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'amn-almalumat-backup.json';
+  a.click();
+}
+
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (Array.isArray(parsed.records)) {
+        setRecords(parsed.records);
+        renderRecords();
+        alert('تمت استعادة النسخة الاحتياطية بنجاح');
+      } else {
+        alert('ملف النسخة الاحتياطية غير صالح');
+      }
+    } catch {
+      alert('تعذر قراءة الملف');
+    }
+  };
+  reader.readAsText(file);
+}
+</script>
+</body>
+</html>
